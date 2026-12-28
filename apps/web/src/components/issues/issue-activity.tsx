@@ -20,6 +20,7 @@ import { AttachmentList } from './attachments'
 import { CommentComposer } from './comment-composer'
 import styles from './issue-activity.module.css'
 import { StatusGlyph, categoryOf } from './issue-meta'
+import { useUnsent } from './unsent-comments'
 
 const EVENT: Record<ActivityType, { icon: typeof UserIcon; describe: (event: ActivityEvent) => string }> = {
   created: { icon: PlusSignCircleIcon, describe: () => 'created the issue' },
@@ -36,10 +37,10 @@ const EVENT: Record<ActivityType, { icon: typeof UserIcon; describe: (event: Act
   commented: { icon: Comment01Icon, describe: () => 'commented' },
 }
 
-type Written = Pick<ActivityEvent, 'actor' | 'isAgent' | 'agentRunId'>
+type Author = Pick<ActivityEvent, 'actor' | 'isAgent' | 'agentRunId'>
 
 /** An agent has a sign of its own, so that nobody takes it for the person it works for. */
-function Face({ by, className }: { by: Written; className: string }) {
+function Face({ by, className }: { by: Author; className: string }) {
   if (!by.isAgent) return <Avatar name={by.actor} size="sm" className={className} />
   return (
     <span className={`${styles.agentFace} ${className}`} aria-hidden="true">
@@ -49,7 +50,7 @@ function Face({ by, className }: { by: Written; className: string }) {
 }
 
 /** For an agent, this leads to its run if that is known. */
-function Actor({ by }: { by: Written }) {
+function Actor({ by }: { by: Author }) {
   if (!by.agentRunId) return <span className={styles.actor}>{by.actor}</span>
   return (
     <Link to="/runs/$runId" params={{ runId: by.agentRunId }} className={`${styles.actor} ${styles.agentLink}`} title="Open its run">
@@ -70,6 +71,7 @@ function Comment({
   onReply?: (body: string, files: File[]) => Promise<unknown>
 }) {
   const [replying, setReplying] = useState(false)
+  if (useUnsent(event.id) && !replying) setReplying(true)
   const replies = event.replies ?? []
 
   return (
@@ -103,15 +105,16 @@ function Comment({
         <div className={styles.replyArea}>
           {replying ? (
             <CommentComposer
+              about={event.id}
               autoFocus
               isPublic={isPublic}
               members={members}
               placeholder={`Reply to ${event.actor}`}
               submitLabel="Reply"
               onCancel={() => setReplying(false)}
-              onSubmit={async (body, files) => {
-                await onReply(body, files)
+              onSubmit={(body, files) => {
                 setReplying(false)
+                return onReply(body, files)
               }}
             />
           ) : (
@@ -160,7 +163,7 @@ export function IssueActivity({
                 event={event}
                 isPublic={isPublic}
                 members={members}
-                onReply={onReply && ((body, files) => onReply(event.id, body, files))}
+                onReply={onReply && !event.isUnsaved ? (body, files) => onReply(event.id, body, files) : undefined}
               />
             </li>
           )

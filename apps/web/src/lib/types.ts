@@ -28,6 +28,8 @@ export type IssuePriority = 'none' | 'urgent' | 'high' | 'medium' | 'low'
 
 /** A pointer to another issue, with just enough to show it in a list. */
 export interface IssueRef {
+  /** Left out where only the key is known, and on public pages. */
+  id?: string
   key: string
   title: string
   status: IssueStatus
@@ -51,6 +53,7 @@ export interface PullRequestRef {
 }
 
 export interface Issue {
+  id: string
   key: string
   title: string
   description: string
@@ -104,7 +107,11 @@ export type ListedIssue = Pick<
   | 'labels'
   | 'createdAt'
   | 'updatedAt'
-> & { assignee: Person | null }
+> & {
+  /** Left out on public pages. */
+  id?: string
+  assignee: Person | null
+}
 
 export type PullRequestState = 'draft' | 'open' | 'merged' | 'closed'
 
@@ -134,6 +141,8 @@ export interface Reply {
 /** One entry in an issue's timeline. */
 export interface ActivityEvent {
   id: string
+  /** Shown before it is saved, with an id that is not the real one. */
+  isUnsaved?: boolean
   type: ActivityType
   actor: string
   /** Whether an agent did it for someone, whom `actor` names too. */
