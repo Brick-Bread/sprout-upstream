@@ -66,7 +66,7 @@ function Comment({
 }: {
   event: ActivityEvent
   isPublic?: boolean
-  onReply?: (body: string, attachments: Attachment[]) => void
+  onReply?: (body: string, attachments: Attachment[]) => Promise<unknown>
 }) {
   const [replying, setReplying] = useState(false)
   const replies = event.replies ?? []
@@ -107,8 +107,8 @@ function Comment({
               placeholder={`Reply to ${event.actor}`}
               submitLabel="Reply"
               onCancel={() => setReplying(false)}
-              onSubmit={(body, attachments) => {
-                onReply(body, attachments)
+              onSubmit={async (body, attachments) => {
+                await onReply(body, attachments)
                 setReplying(false)
               }}
             />
@@ -134,7 +134,7 @@ export function IssueActivity({
   /** Says at the reply field who can read it. */
   isPublic?: boolean
   /** Comments can only be replied to with this. */
-  onReply?: (eventId: string, body: string, attachments: Attachment[]) => void
+  onReply?: (eventId: string, body: string, attachments: Attachment[]) => Promise<unknown>
 }) {
   if (events.length === 0) return <p className={styles.muted}>No activity yet.</p>
   return (
