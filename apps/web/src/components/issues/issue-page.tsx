@@ -68,10 +68,10 @@ function LoadedIssue({ issue }: { issue: Issue }) {
         <IssueActivity
           events={issue.activity}
           isPublic={isPublic}
-          onReply={(parentId, body, attachments) => addComment.mutateAsync({ body, attachments, parentId })}
+          onReply={(parentId, body, files) => addComment.mutateAsync({ body, files, parentId })}
         />
         <div className={styles.newComment}>
-          <CommentComposer isPublic={isPublic} onSubmit={(body, attachments) => addComment.mutateAsync({ body, attachments })} />
+          <CommentComposer isPublic={isPublic} onSubmit={(body, files) => addComment.mutateAsync({ body, files })} />
         </div>
       </DetailSection>
       <MoveToPublicDialog

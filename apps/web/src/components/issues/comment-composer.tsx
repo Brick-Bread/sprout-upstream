@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button/button'
 import { Icon } from '@/components/ui/lib/icons'
 import { Tooltip } from '@/components/ui/tooltip/tooltip'
 import { useAutoHeight } from '@/components/ui/use-auto-height'
-import type { Attachment } from '@/lib/types'
+import { MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES } from '@/lib/api/client'
 import { AttachmentChip } from './attachments'
 import attachmentStyles from './attachments.module.css'
 import styles from './comment-composer.module.css'
@@ -22,7 +22,7 @@ export function CommentComposer({
   isPublic = false,
   onCancel,
 }: {
-  onSubmit: (body: string, attachments: Attachment[]) => Promise<unknown>
+  onSubmit: (body: string, files: File[]) => Promise<unknown>
   placeholder?: string
   submitLabel?: string
   autoFocus?: boolean
@@ -38,7 +38,8 @@ export function CommentComposer({
   const fileInput = useRef<HTMLInputElement>(null)
   const trimmed = body.trim()
   const isEmpty = trimmed === '' && files.length === 0
-  const canSend = !isEmpty && !isSending
+  const isTooMuch = files.length > MAX_ATTACHMENTS || files.some((file) => file.size > MAX_ATTACHMENT_BYTES)
+  const canSend = !isEmpty && !isSending && !isTooMuch
 
   useAutoHeight(textarea, body)
 
@@ -53,10 +54,7 @@ export function CommentComposer({
     event?.preventDefault()
     if (!canSend) return
     setIsSending(true)
-    const sent = await onSubmit(
-      trimmed,
-      files.map((file) => ({ name: file.name, size: file.size })),
-    ).then(
+    const sent = await onSubmit(trimmed, files).then(
       () => true,
       () => false,
     )
@@ -97,6 +95,11 @@ export function CommentComposer({
             </li>
           ))}
         </ul>
+      )}
+      {isTooMuch && (
+        <p role="alert" className={styles.problem}>
+          A comment can have up to {MAX_ATTACHMENTS} files of at most {MAX_ATTACHMENT_BYTES / 1024 / 1024} MB each.
+        </p>
       )}
       <textarea
         ref={textarea}
