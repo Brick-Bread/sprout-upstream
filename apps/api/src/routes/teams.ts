@@ -127,6 +127,14 @@ export const teamRoutes = new Hono<AppEnv>()
     return c.json({ ...team, joined: true })
   })
 
+  /** Only ends the membership. The team stays, even without members, and so does everything in it. */
+  .post('/:id/leave', async (c) => {
+    const team = await requireTeam(c.var.auth, c.req.param('id'))
+    // Leaving a team you are not in is harmless.
+    await db.delete(teamMembers).where(and(eq(teamMembers.teamId, team.id), eq(teamMembers.userId, c.var.auth.user.id)))
+    return c.json({ ...team, joined: false })
+  })
+
   .get('/:id/members', async (c) => {
     const team = await requireTeam(c.var.auth, c.req.param('id'))
     const rows = await db

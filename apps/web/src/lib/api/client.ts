@@ -919,6 +919,7 @@ export const api = {
 
   listTeams: () => request<Team[]>('GET', '/teams'),
   joinTeam: (id: string) => request<Team>('POST', `/teams/${segment(id)}/join`),
+  leaveTeam: (id: string) => request<Team>('POST', `/teams/${segment(id)}/leave`),
   createTeam: (team: { name: string; key: string }) => request<Team>('POST', '/teams', team),
   updateTeam: (id: string, changes: TeamChanges) => request<Team>('PATCH', `/teams/${segment(id)}`, changes),
   listTeamMembers: (id: string) => request<Named[]>('GET', `/teams/${segment(id)}/members`),
