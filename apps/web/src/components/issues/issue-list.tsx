@@ -1,18 +1,12 @@
-import { PlusSignIcon } from '@hugeicons/core-free-icons'
-import { Link } from '@tanstack/react-router'
-import { AnimatePresence, motion } from 'motion/react'
-import { type ComponentType, type ReactNode, memo } from 'react'
+import { ArrowDown01Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
+import type { CSSProperties, ComponentProps, ComponentType, MouseEvent, ReactNode } from 'react'
 import { Icon } from '@/components/ui/lib/icons'
-import { rowMotion } from '@/components/ui/row-motion'
 import { Tooltip } from '@/components/ui/tooltip/tooltip'
-import type { IssuePatch } from '@/lib/api/client'
+import { useFolded } from '@/hooks/use-folded'
 import { formatDeadline } from '@/lib/dates'
-import { useUpdateListedIssue } from '@/lib/sync'
 import type { ListedIssue } from '@/lib/types'
 import styles from './issue-list.module.css'
 import { ISSUE_GROUP_ORDER, StatusGlyph, type IssueSort, isOverdue, sortIssues } from './issue-meta'
-import { AssigneePicker, PriorityPicker, StatusPicker } from './issue-pickers'
-import { newIssues, useIssueAddress } from './new-issues'
 
 /**
  * At most two labels on a row; the rest are summed up as "+N" with every name in its tooltip.
@@ -25,7 +19,7 @@ function Labels({ labels }: { labels: ListedIssue['labels'] }) {
   const rest = labels.length - shown.length
   const names = labels.map((label) => label.name).join(', ')
   return (
-    <span className={styles.labels} title={names}>
+    <span className={styles.labels} data-field="labels" title={names}>
       {/* Read out whole whatever the width; the chips below are only the visible summary. */}
       <span className={styles.srOnly}>Labels: {names}</span>
       {shown.map((label, index) => (
@@ -62,23 +56,28 @@ function SublineLabel({ labels }: { labels: ListedIssue['labels'] }) {
 /** How a row is laid out. Whether its cells can be changed, and where it leads, is up to the list. */
 export function IssueRowLayout({
   issue,
+  check,
   priority,
   status,
   assignee,
   link,
+  ...props
 }: {
   issue: ListedIssue
+  /** For selecting it, in the gutter. */
+  check?: ReactNode
   priority: ReactNode
   status: ReactNode
   assignee: ReactNode
   /** The title, as a link with the class `issueTitle`. */
   link: ReactNode
-}) {
+} & ComponentProps<'li'>) {
   const overdue = isOverdue(issue)
   const due = issue.deadline ? formatDeadline(issue.deadline) : null
 
   return (
-    <motion.li {...rowMotion} className={styles.row} data-overdue={overdue || undefined}>
+    <li {...props} className={styles.row} data-status={issue.status} data-overdue={overdue || undefined}>
+      {check}
       <span className={styles.cellPriority}>
         {priority}
       </span>
@@ -97,7 +96,7 @@ export function IssueRowLayout({
         </span>
       </span>
       <Labels labels={issue.labels} />
-      <span className={styles.due}>
+      <span className={styles.due} data-field="deadline">
         {due && (
           <span title={overdue ? `Overdue, due ${due}` : `Due ${due}`}>
             {due}
@@ -107,56 +106,46 @@ export function IssueRowLayout({
       <span className={styles.cellAssignee}>
         {assignee}
       </span>
-    </motion.li>
+    </li>
   )
 }
 
-/** Lists can be long, and are drawn again whenever anyone changes an issue in them. */
-const IssueRow = memo(function IssueRow({ issue }: { issue: ListedIssue }) {
-  const { key, id = key } = issue
-  const update = useUpdateListedIssue()
-  const address = useIssueAddress(issue)
-
-  function change(patch: IssuePatch) {
-    newIssues.amend(id, patch)
-    update.mutate({ id, patch })
-  }
-  return (
-    <IssueRowLayout
-      issue={issue}
-      priority={<PriorityPicker value={issue.priority} onChange={(priority) => change({ priority })} />}
-      status={<StatusPicker issue={issue} onChange={change} />}
-      assignee={<AssigneePicker value={issue.assignee} onChange={(assignee) => change({ assignee })} />}
-      link={
-        <Link to="/issues/$issueKey" params={{ issueKey: address }} className={styles.issueTitle}>
-          {issue.title}
-        </Link>
-      }
-    />
-  )
-})
-
-function Group({
+function Group<T extends ListedIssue>({
   issues,
   heading: Heading,
   Row,
+  isFolded,
+  onToggle,
   onCreate,
 }: {
   /** At least one. They all have the same status. */
-  issues: ListedIssue[]
+  issues: T[]
   heading: 'h2' | 'h3'
-  Row: ComponentType<{ issue: ListedIssue }>
+  Row: ComponentType<{ issue: T }>
+  isFolded: boolean
+  onToggle: () => void
   onCreate?: () => void
 }) {
   const { status, statusId, statusName: label } = issues[0]
+
+  function toggle(event: MouseEvent) {
+    const group = event.currentTarget.closest('section')
+    onToggle()
+    // Its head stays in view while its rows scroll by, and would go with them.
+    if (!isFolded) requestAnimationFrame(() => group?.scrollIntoView({ block: 'nearest' }))
+  }
+
   return (
-    <section className={styles.group} aria-labelledby={`group-${statusId}`}>
+    <section className={styles.group} data-status={status} style={{ '--rows': isFolded ? 0 : issues.length } as CSSProperties} aria-labelledby={`group-${statusId}`}>
       <div className={styles.groupHead}>
-        <StatusGlyph status={status} />
         <Heading id={`group-${statusId}`} className={styles.groupTitle}>
-          {label}
+          <button type="button" className={styles.groupToggle} aria-expanded={!isFolded} onClick={toggle}>
+            <Icon icon={ArrowDown01Icon} size={14} className={styles.groupChevron} />
+            <StatusGlyph status={status} />
+            {label}
+            <span className={styles.groupCount}>{issues.length}</span>
+          </button>
         </Heading>
-        <span className={styles.groupCount}>{issues.length}</span>
         {onCreate && (
           <Tooltip content={`New issue in ${label}`}>
             <button type="button" className={styles.groupAdd} aria-label={`New issue in ${label}`} onClick={onCreate}>
@@ -165,38 +154,46 @@ function Group({
           </Tooltip>
         )}
       </div>
-      <ul className={styles.rows}>
-        <AnimatePresence initial={false} mode="popLayout">
+      {!isFolded && (
+        <ul className={styles.rows}>
           {issues.map((issue) => (
             <Row key={issue.id ?? issue.key} issue={issue} />
           ))}
-        </AnimatePresence>
-      </ul>
+        </ul>
+      )}
     </section>
   )
 }
 
-/** Issues in status groups: active work first, and by default the most urgent first within a group. */
-export function IssueList({
-  issues,
+/** Issues by status: active work first, and in each group in the order asked for. */
+export const groupIssues = <T extends ListedIssue>(issues: T[], sort: IssueSort) =>
+  [...new Set(issues.map((issue) => issue.statusId))]
+    .map((statusId) => sortIssues(issues.filter((issue) => issue.statusId === statusId), sort))
+    .sort(([a], [b]) => ISSUE_GROUP_ORDER.indexOf(a.status) - ISSUE_GROUP_ORDER.indexOf(b.status) || a.statusPosition - b.statusPosition)
+
+/** The statuses whose groups are folded. The same in every list. */
+export const useFoldedGroups = () => useFolded('sprout.issues.folded')
+
+/** Issues in status groups, to read. `IssueWorkList` is the one to work in. */
+export function IssueList<T extends ListedIssue>({
+  groups,
   heading = 'h2',
-  sort = 'priority',
-  Row = IssueRow,
+  Row,
+  folded,
+  onToggle,
   onCreate,
 }: {
-  issues: ListedIssue[]
-  /** The order within each group. */
-  sort?: IssueSort
+  groups: T[][]
+  /** The ids of statuses, from `useFoldedGroups`. */
+  folded: string[]
+  onToggle: (statusId: string) => void
   /** Level of the group headings, to suit the page around the list. */
   heading?: 'h2' | 'h3'
-  /** Draws one issue. By default its priority, status and assignee can be changed from the row. */
-  Row?: ComponentType<{ issue: ListedIssue }>
+  /** Draws one issue. */
+  Row: ComponentType<{ issue: T }>
   /** Called by a group's "+" button, which is only there with this. */
   onCreate?: (statusId: string) => void
 }) {
-  const groups = [...new Set(issues.map((issue) => issue.statusId))]
-    .map((statusId) => sortIssues(issues.filter((issue) => issue.statusId === statusId), sort))
-    .sort(([a], [b]) => ISSUE_GROUP_ORDER.indexOf(a.status) - ISSUE_GROUP_ORDER.indexOf(b.status) || a.statusPosition - b.statusPosition)
   return (
     <div className={styles.groups}>
       {groups.map((group) => (
@@ -205,6 +202,8 @@ export function IssueList({
           issues={group}
           heading={heading}
           Row={Row}
+          isFolded={folded.includes(group[0].statusId)}
+          onToggle={() => onToggle(group[0].statusId)}
           onCreate={onCreate && (() => onCreate(group[0].statusId))}
         />
       ))}

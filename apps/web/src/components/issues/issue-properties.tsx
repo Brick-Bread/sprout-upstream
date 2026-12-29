@@ -1,4 +1,4 @@
-import { Folder01Icon, Globe02Icon, Tag01Icon } from '@hugeicons/core-free-icons'
+import { Folder01Icon, Tag01Icon } from '@hugeicons/core-free-icons'
 import { Link } from '@tanstack/react-router'
 import { TeamIcon } from '@/components/teams/team-icon'
 import { Avatar } from '@/components/ui/avatar/avatar'
@@ -8,12 +8,15 @@ import { MenuCreateField, MultiMenu, NONE, PickMenu } from '@/components/ui/opti
 import { Property, PropertyList, PropertySection } from '@/components/ui/property'
 import propertyStyles from '@/components/ui/property.module.css'
 import type { IssuePatch } from '@/lib/api/client'
-import { useCreateLabel, useCreateProject, useLabels, useMembers, useProjects, useTeams } from '@/lib/sync'
-import type { Issue, IssueRef } from '@/lib/types'
+import { SHORTCUTS } from '@/lib/shortcuts'
+import { readIssue, useCreateLabel, useCreateProject, useLabels, useProjects, useStatuses, useTeams } from '@/lib/sync'
+import type { Issue, IssueRef, Named } from '@/lib/types'
 import { AgentSection } from '@/components/agents/agent-section'
 import { IssuePullRequests } from '@/components/pull-requests/issue-pull-requests'
+import { useChangeIssues } from './change-issues'
 import { PRIORITY_LABEL, PriorityGlyph, StatusGlyph, isOverdue } from './issue-meta'
-import { StatusMenu, UnassignedMark, peopleOptions, priorityOptions } from './issue-pickers'
+import { UnassignedMark, peopleOptions, priorityOptions, projectOptions, statusOptions } from './issue-pickers'
+import { usePeople } from './issue-fields'
 import styles from './issue-properties.module.css'
 import { ParentProperty } from './parent-property'
 
@@ -52,22 +55,36 @@ export function IssueProperties({
   onChange: (patch: IssuePatch) => void
 }) {
   const team = useTeams()?.find((candidate) => candidate.id === issue.teamId)
-  const members = useMembers() ?? []
+  const people = usePeople()
+  const statuses = useStatuses() ?? []
   const labels = useLabels() ?? []
   const projects = useProjects() ?? []
   const createLabel = useCreateLabel()
   const createProject = useCreateProject()
+  const { change } = useChangeIssues()
   const overdue = isOverdue(issue)
   const hasRelations = issue.blockedBy.length + issue.blocking.length + issue.related.length > 0
+
+  /** Puts something new on the issue once it exists. By then the issue may have been changed, or its page left. */
+  async function putOn(creating: Promise<Named>, field: string, patchOf: (now: Issue, made: Named) => IssuePatch) {
+    // The menu says so if it could not be created.
+    const made = await creating.catch(() => null)
+    const now = made && (await readIssue(issue.id))
+    if (now) change([{ issue: now, patch: patchOf(now, { id: made.id, name: made.name }) }], `${field} of ${now.key}`)
+  }
 
   return (
     <>
       <PropertySection id="issue-properties" title="Properties">
         <PropertyList className={listClassName}>
-          <Property label="Status">
-            <StatusMenu
-              issue={issue}
-              onChange={onChange}
+          <Property label="Status" data-field="status">
+            <PickMenu
+              label={SHORTCUTS.status.label}
+              shortcut="status"
+              numbersFrom={1}
+              options={statusOptions(statuses)}
+              value={issue.statusId}
+              onChange={(statusId) => statusId !== issue.statusId && onChange({ statusId })}
               trigger={
                 <button type="button" className={propertyStyles.button} aria-label={`Status: ${issue.statusName}`}>
                   <StatusGlyph status={issue.status} />
@@ -76,9 +93,11 @@ export function IssueProperties({
               }
             />
           </Property>
-          <Property label="Priority">
+          <Property label="Priority" data-field="priority">
             <PickMenu
-              label="Priority"
+              label={SHORTCUTS.priority.label}
+              shortcut="priority"
+              numbersFrom={0}
               options={priorityOptions()}
               value={issue.priority}
               onChange={(priority) =>
@@ -94,14 +113,16 @@ export function IssueProperties({
               }
             />
           </Property>
-          <Property label="Assignee">
+          <Property label="Assignee" data-field="assignee">
             <PickMenu
-              label="Assignee"
-              options={peopleOptions(members)}
+              label={SHORTCUTS.assignee.label}
+              shortcut="assignee"
+              numbersFrom={0}
+              options={peopleOptions(people)}
               value={issue.assignee?.id ?? NONE}
               onChange={(id) => {
                 if (id === (issue.assignee?.id ?? NONE)) return
-                const person = members.find((member) => member.id === id)
+                const person = people.find((member) => member.id === id)
                 onChange({ assignee: person ? { id: person.id, name: person.name } : null })
               }}
               trigger={
@@ -118,7 +139,7 @@ export function IssueProperties({
               }
             />
           </Property>
-          <Property label="Deadline">
+          <Property label="Deadline" data-field="deadline">
             <DateProperty
               label="Deadline"
               placeholder="No deadline"
@@ -128,9 +149,10 @@ export function IssueProperties({
               onChange={(deadline) => onChange({ deadline })}
             />
           </Property>
-          <Property label="Labels" align="top">
+          <Property label="Labels" data-field="labels" align="top">
             <MultiMenu
-              label="Labels"
+              label={SHORTCUTS.labels.label}
+              shortcut="labels"
               options={labels.map((label) => ({ value: label.id, label: label.name }))}
               value={issue.labels.map((label) => label.id)}
               onChange={(ids) => onChange({ labels: labels.filter((label) => ids.includes(label.id)) })}
@@ -140,10 +162,7 @@ export function IssueProperties({
                   placeholder="New label"
                   pending={createLabel.isPending}
                   error={createLabel.error}
-                  // A new label goes onto the issue straight away.
-                  onCreate={(name) =>
-                    createLabel.mutate(name, { onSuccess: (label) => onChange({ labels: [...issue.labels, label] }) })
-                  }
+                  onCreate={(name) => void putOn(createLabel.mutateAsync(name), 'labels', ({ labels }, label) => ({ labels: [...labels, label] }))}
                 />
               }
               trigger={
@@ -174,18 +193,11 @@ export function IssueProperties({
               }
             />
           </Property>
-          <Property label="Project">
+          <Property label="Project" data-field="project">
             <PickMenu
-              label="Project"
-              options={[
-                { value: NONE, label: 'No project' },
-                ...projects.map((project) => ({
-                  value: project.id,
-                  label: project.name,
-                  icon: <Icon icon={project.publicSince ? Globe02Icon : Folder01Icon} size={16} />,
-                  note: project.publicSince ? 'Public' : undefined,
-                })),
-              ]}
+              label={SHORTCUTS.project.label}
+              shortcut="project"
+              options={projectOptions(projects, team, issue.project?.id)}
               value={issue.project?.id ?? NONE}
               onChange={(id) => {
                 if (id === (issue.project?.id ?? NONE)) return
@@ -197,13 +209,7 @@ export function IssueProperties({
                   placeholder="New project"
                   pending={createProject.isPending}
                   error={createProject.error}
-                  // A new project is chosen straight away.
-                  onCreate={(name) =>
-                    createProject.mutate(
-                      { name },
-                      { onSuccess: (project) => onChange({ project: { id: project.id, name: project.name } }) },
-                    )
-                  }
+                  onCreate={(name) => void putOn(createProject.mutateAsync({ name }), 'project', (_now, project) => ({ project }))}
                 />
               }
               trigger={
