@@ -18,6 +18,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -254,9 +255,13 @@ class UpdateJobTest {
     @Test
     fun `is off without an address`() {
         val scheduler = app.getSystemService(JobScheduler::class.java)
-        assertFalse(UpdateJob.isOn)
         UpdateJob.schedule(app, isOn = true)
         assertEquals(2, scheduler.allPendingJobs.size)
+        UpdateJob.schedule(app, isOn = false)
+        assertEquals(emptyList<Any>(), scheduler.allPendingJobs)
+
+        // Builds that have one are tested too.
+        assumeFalse(UpdateJob.isOn)
         UpdateJob.schedule(app)
         assertEquals(emptyList<Any>(), scheduler.allPendingJobs)
         UpdateJob.checkNow(app)
