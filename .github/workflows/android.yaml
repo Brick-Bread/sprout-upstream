@@ -1,0 +1,35 @@
+# Checks the Android app: lint, its tests, and that the release version builds.
+# Runs only for changes to the app, which nothing else in the repository depends on.
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/android/**", ".github/workflows/android.yaml"]
+  pull_request:
+    paths: ["apps/android/**", ".github/workflows/android.yaml"]
+
+# A newer push to the same branch or pull request replaces a run still in progress.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      # Actions are pinned to a commit so a moved tag cannot change what runs here.
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # GitHub's machines come with Java and the Android SDK. Gradle's own version and checksum are in the wrapper.
+      - name: Lint, test and build
+        run: JAVA_HOME=$JAVA_HOME_21_X64 ./gradlew lintDebug testDebugUnitTest assembleRelease

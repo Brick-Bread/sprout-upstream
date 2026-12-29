@@ -116,6 +116,7 @@ apps/api                 HTTP API
   src/db/schema.ts       Database tables
   drizzle/               SQL migrations, applied automatically when the API starts
   src/seed.ts            Demo data for local development
+apps/android             The Android app, a shell around the web app (see android.md)
 apps/runner              Runs agents in containers. Signs people in, fetches, works and publishes (see agents-design.md)
   src/index.ts           Starts it with Docker; server.ts is what the API calls
   src/runner.ts          What every backend does

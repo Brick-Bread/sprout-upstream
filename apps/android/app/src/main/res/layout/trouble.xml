@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Instead of a page that could not be opened. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="28dp">
+
+        <ImageView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_sprout"
+            android:tint="@color/muted" />
+
+        <TextView
+            android:id="@+id/trouble_title"
+            style="@style/Title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:accessibilityHeading="true"
+            android:accessibilityLiveRegion="polite"
+            android:maxWidth="380dp"
+            tools:targetApi="p"
+            tools:text="@string/unreachable_title" />
+
+        <TextView
+            android:id="@+id/trouble_text"
+            style="@style/Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:maxWidth="380dp"
+            tools:text="@string/unreachable_text" />
+
+        <TextView
+            android:id="@+id/trouble_detail"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:maxWidth="380dp"
+            android:textColor="@color/muted"
+            android:textSize="12sp"
+            android:typeface="monospace"
+            tools:text="net::ERR_CONNECTION_REFUSED" />
+
+        <Button
+            android:id="@+id/retry"
+            style="@style/Button.Main"
+            android:layout_width="240dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:text="@string/retry" />
+
+        <Button
+            android:id="@+id/settings"
+            style="@style/Button"
+            android:layout_width="240dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/settings" />
+    </LinearLayout>
+</ScrollView>

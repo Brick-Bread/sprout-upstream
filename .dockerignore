@@ -3,5 +3,6 @@
 .git
 .github
 charts
+apps/android
 **/.env
 apps/api/data

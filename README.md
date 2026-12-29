@@ -39,6 +39,7 @@
 - **Workspaces and invites** — invite people with a link, manage members, and switch between the workspaces you belong to.
 - **Single sign-on** — sign in through any OpenID Connect provider, set up from the admin settings, with controls for open sign-up and password sign-in.
 - **MCP server** — connect AI assistants such as Claude to your workspace to work with your issues and projects, signing in through the browser or with an API token.
+- **Android app** — your server on your phone, with notifications for the inbox. [Build it yourself](docs/android.md).
 - **Self-hosted** — runs with Docker Compose or on Kubernetes with the included Helm chart.
 
 <p align="center">
@@ -94,6 +95,7 @@ Serve Sprout over HTTPS: sign-in does not work over plain HTTP anywhere except l
 | [Admin settings](docs/admin.md) | Administrators, sign-in rules and single sign-on (OpenID Connect) |
 | [Integrations](docs/integrations.md) | Connecting GitHub, GitLab and Forgejo |
 | [Pull requests](docs/pull-requests.md) | Reading, reviewing and merging them from Sprout |
+| [Android app](docs/android.md) | Using, building and publishing it |
 | [MCP server](docs/mcp.md) | Connecting AI assistants, and the tools they get |
 | [Roadmap](https://plan.zephrynis.me/public/58c08d56-24b4-4ac3-a0b1-2013168c5c01) | What is built, what is not, and known gaps |
 

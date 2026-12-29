@@ -28,6 +28,18 @@ updates:
         patterns: [tailwindcss, "@tailwindcss/*"]
         update-types: [major]
 
+  # The Android app: its build tools and what its tests need. The app itself has no dependencies.
+  - package-ecosystem: gradle
+    directory: /apps/android
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      android:
+        patterns: ["*"]
+
   # Dependabot keeps the actions pinned to a commit, and updates the version in the comment beside it.
   - package-ecosystem: github-actions
     directory: /
